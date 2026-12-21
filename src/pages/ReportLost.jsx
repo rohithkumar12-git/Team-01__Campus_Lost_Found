@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import ImageUploader from '../components/ImageUploader';
 import { CATEGORIES } from '../data/sampleItems';
 import { saveItem } from '../services/storage';
 import {
@@ -24,6 +25,7 @@ function ReportLost() {
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [contactTouched, setContactTouched] = useState(false);
+  const [imageData, setImageData] = useState({ dataUrl: '', name: '' });
   const [submitError, setSubmitError] = useState('');
   const today = getTodayISO();
   const contactCheck = validateContact(formData.contact, 'lost');
@@ -70,11 +72,14 @@ function ReportLost() {
     const saved = saveItem({
       ...sanitizeItemFormData(formData),
       status: 'lost',
+      ...(imageData.dataUrl
+        ? { image: imageData.dataUrl, imageName: imageData.name }
+        : {}),
     });
 
     if (!saved) {
       setSubmitError(
-        'Could not save your report. Please check your browser storage settings and try again.'
+        'Could not save your report. Your browser storage may be full—try removing the photo or deleting old reports, then try again.'
       );
       return;
     }
@@ -82,6 +87,7 @@ function ReportLost() {
     setFormData(INITIAL_FORM);
     setErrors({});
     setContactTouched(false);
+    setImageData({ dataUrl: '', name: '' });
     setSubmitError('');
     navigate(`/items/${saved.id}`, { state: { created: true } });
   };
@@ -272,6 +278,14 @@ function ReportLost() {
             )
           )}
         </div>
+
+        <ImageUploader
+          id="lost-photo"
+          label="Photo of Lost Item"
+          value={imageData.dataUrl}
+          fileName={imageData.name}
+          onChange={(dataUrl, name) => setImageData({ dataUrl, name })}
+        />
 
         <div className="form-actions">
           <button type="submit" className="btn-primary">

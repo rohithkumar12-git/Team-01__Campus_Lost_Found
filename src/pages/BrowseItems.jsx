@@ -1,16 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { SearchX } from 'lucide-react';
+import { MapPin, SearchX, X } from 'lucide-react';
 import ItemCard from '../components/ItemCard';
 import SearchBar from '../components/SearchBar';
 import { CATEGORIES } from '../data/sampleItems';
 import { getItems } from '../services/storage';
+import {
+  LOCATION_FILTER_OPTIONS,
+  matchesCampusLocation,
+} from '../utils/locations';
 import { sortItemsBySubmission } from '../utils/sorting';
+
+const QUICK_LOCATIONS = ['Library', 'Canteen', 'Labs', 'Auditorium'];
 
 function BrowseItems() {
   const [items, setItems] = useState(() => getItems());
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedLocation, setSelectedLocation] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
   const [sortOrder, setSortOrder] = useState('newest');
 
@@ -26,6 +33,11 @@ function BrowseItems() {
     const filtered = items.filter((item) => {
       const matchesCategory =
         selectedCategory === 'All' || item.category === selectedCategory;
+
+      const matchesLocation = matchesCampusLocation(
+        item.location,
+        selectedLocation
+      );
 
       let matchesStatus = true;
       if (selectedStatus === 'lost') {
@@ -43,7 +55,7 @@ function BrowseItems() {
         item.location.toLowerCase().includes(normalizedQuery) ||
         item.category.toLowerCase().includes(normalizedQuery);
 
-      return matchesCategory && matchesStatus && matchesQuery;
+      return matchesCategory && matchesLocation && matchesStatus && matchesQuery;
     });
 
     if (sortOrder === 'submission-oldest') {
@@ -59,17 +71,26 @@ function BrowseItems() {
     }
 
     return sortItemsBySubmission(filtered, 'desc');
-  }, [items, searchQuery, selectedCategory, selectedStatus, sortOrder]);
+  }, [
+    items,
+    searchQuery,
+    selectedCategory,
+    selectedLocation,
+    selectedStatus,
+    sortOrder,
+  ]);
 
   const hasActiveFilters =
     searchQuery.trim() !== '' ||
     selectedCategory !== 'All' ||
+    selectedLocation !== 'All' ||
     selectedStatus !== 'All' ||
     sortOrder !== 'newest';
 
   const handleClearFilters = () => {
     setSearchQuery('');
     setSelectedCategory('All');
+    setSelectedLocation('All');
     setSelectedStatus('All');
     setSortOrder('newest');
   };
@@ -78,8 +99,8 @@ function BrowseItems() {
     <div className="page-container">
       <h1>Browse Lost &amp; Found Items</h1>
       <p className="page-subtitle">
-        Search through reported belongings across campus and filter by category
-        or status.
+        Search through reported belongings across campus and filter by category,
+        campus location, or status.
       </p>
 
       <div className="filters-bar">
@@ -97,6 +118,22 @@ function BrowseItems() {
               {CATEGORIES.map((category) => (
                 <option key={category} value={category}>
                   {category}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="filter-control">
+            <label htmlFor="location-select">Location:</label>
+            <select
+              id="location-select"
+              value={selectedLocation}
+              onChange={(e) => setSelectedLocation(e.target.value)}
+            >
+              <option value="All">All Locations</option>
+              {LOCATION_FILTER_OPTIONS.map((locationOption) => (
+                <option key={locationOption} value={locationOption}>
+                  {locationOption}
                 </option>
               ))}
             </select>
@@ -133,10 +170,41 @@ function BrowseItems() {
           {hasActiveFilters && (
             <button
               type="button"
-              className="btn-secondary"
+              className="btn-secondary btn-compact"
               onClick={handleClearFilters}
             >
-              Reset
+              Reset All
+            </button>
+          )}
+        </div>
+
+        <div className="location-chips" aria-label="Quick campus location filters">
+          <span className="location-chips-label">
+            <MapPin size={14} aria-hidden="true" />
+            <span>Quick locations:</span>
+          </span>
+          {QUICK_LOCATIONS.map((loc) => {
+            const active = selectedLocation === loc;
+            return (
+              <button
+                key={loc}
+                type="button"
+                className={`location-chip ${active ? 'is-active' : ''}`}
+                aria-pressed={active}
+                onClick={() => setSelectedLocation(active ? 'All' : loc)}
+              >
+                {loc}
+              </button>
+            );
+          })}
+          {selectedLocation !== 'All' && (
+            <button
+              type="button"
+              className="location-chip-clear"
+              onClick={() => setSelectedLocation('All')}
+            >
+              <X size={13} aria-hidden="true" />
+              <span>Clear location ({selectedLocation})</span>
             </button>
           )}
         </div>
@@ -146,6 +214,12 @@ function BrowseItems() {
         Showing <strong>{displayedItems.length}</strong> of{' '}
         <strong>{items.length}</strong>{' '}
         {items.length === 1 ? 'item' : 'items'}
+        {selectedLocation !== 'All' && (
+          <>
+            {' '}
+            in <strong>{selectedLocation}</strong>
+          </>
+        )}
         {searchQuery.trim() && (
           <>
             {' '}
@@ -161,7 +235,7 @@ function BrowseItems() {
           <p>
             {items.length === 0
               ? 'There are currently no lost or found reports saved.'
-              : 'Try adjusting your search keywords or clearing the active filters.'}
+              : 'Try adjusting your search keywords, changing the campus location, or clearing the active filters.'}
           </p>
           <div className="empty-state-actions">
             {hasActiveFilters && (

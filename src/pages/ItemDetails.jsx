@@ -10,9 +10,11 @@ import {
   Copy,
   Mail,
   MapPin,
+  Maximize2,
   RotateCcw,
   Tag,
   Trash2,
+  X,
 } from 'lucide-react';
 import { deleteItem, getItemById, updateItem } from '../services/storage';
 import { formatSubmissionDateTime } from '../utils/sorting';
@@ -31,15 +33,28 @@ function ItemDetails() {
   );
   const [copied, setCopied] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [photoExpanded, setPhotoExpanded] = useState(false);
 
   useEffect(() => {
     setItem(getItemById(id));
     setConfirmingDelete(false);
     setCopied(false);
+    setPhotoExpanded(false);
     if (!location.state?.created) {
       setFeedback(null);
     }
   }, [id, location.state]);
+
+  useEffect(() => {
+    if (!photoExpanded) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setPhotoExpanded(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [photoExpanded]);
 
   useEffect(() => {
     if (!copied) return undefined;
@@ -166,6 +181,27 @@ function ItemDetails() {
             )}
           </div>
         </div>
+
+        {item.image && (
+          <div className="details-photo-wrapper">
+            <button
+              type="button"
+              className="details-photo-trigger"
+              onClick={() => setPhotoExpanded(true)}
+              aria-label={`View full size photo of ${item.name}`}
+            >
+              <img
+                src={item.image}
+                alt={item.name}
+                className="details-photo"
+              />
+              <span className="details-photo-badge">
+                <Maximize2 size={14} aria-hidden="true" />
+                <span>View full photo</span>
+              </span>
+            </button>
+          </div>
+        )}
 
         <p className="details-description">{item.description}</p>
 
@@ -308,6 +344,31 @@ function ItemDetails() {
           </div>
         </div>
       </article>
+
+      {photoExpanded && item.image && (
+        <div
+          className="photo-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Photo of ${item.name}`}
+          onClick={() => setPhotoExpanded(false)}
+        >
+          <div
+            className="photo-lightbox-content"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="photo-lightbox-close"
+              onClick={() => setPhotoExpanded(false)}
+              aria-label="Close full photo view"
+            >
+              <X size={20} />
+            </button>
+            <img src={item.image} alt={item.name} className="photo-lightbox-img" />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
