@@ -6,6 +6,7 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   Mail,
   MapPin,
@@ -14,6 +15,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { deleteItem, getItemById, updateItem } from '../services/storage';
+import { formatSubmissionDateTime } from '../utils/sorting';
 import { isEmail } from '../utils/validation';
 
 function ItemDetails() {
@@ -195,6 +197,16 @@ function ItemDetails() {
                 {item.status === 'lost' ? 'Date Lost' : 'Date Found'}
               </span>
               <span className="meta-value">{item.date}</span>
+            </div>
+          </div>
+
+          <div className="details-meta-item">
+            <Clock size={16} aria-hidden="true" />
+            <div>
+              <span className="meta-label">Submitted At</span>
+              <span className="meta-value">
+                {formatSubmissionDateTime(item)}
+              </span>
             </div>
           </div>
 

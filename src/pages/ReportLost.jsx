@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { CATEGORIES } from '../data/sampleItems';
 import { saveItem } from '../services/storage';
 import {
   getTodayISO,
   sanitizeItemFormData,
+  validateContact,
   validateItemForm,
 } from '../utils/validation';
 
@@ -22,13 +23,23 @@ function ReportLost() {
   const navigate = useNavigate();
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
+  const [contactTouched, setContactTouched] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const today = getTodayISO();
+  const contactCheck = validateContact(formData.contact, 'lost');
+  const showContactFeedback =
+    contactTouched || formData.contact.trim().length > 0;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    if (errors[name]) {
+    if (name === 'contact') {
+      const check = validateContact(value, 'lost');
+      setErrors((prev) => ({
+        ...prev,
+        contact: value.trim() ? (check.isValid ? '' : check.message) : '',
+      }));
+    } else if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
     if (submitError) {
@@ -36,8 +47,18 @@ function ReportLost() {
     }
   };
 
+  const handleContactBlur = () => {
+    setContactTouched(true);
+    const check = validateContact(formData.contact, 'lost');
+    setErrors((prev) => ({
+      ...prev,
+      contact: check.isValid ? '' : check.message,
+    }));
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
+    setContactTouched(true);
     const validationErrors = validateItemForm(formData, 'lost');
 
     if (Object.keys(validationErrors).length > 0) {
@@ -60,6 +81,7 @@ function ReportLost() {
 
     setFormData(INITIAL_FORM);
     setErrors({});
+    setContactTouched(false);
     setSubmitError('');
     navigate(`/items/${saved.id}`, { state: { created: true } });
   };
@@ -214,14 +236,40 @@ function ReportLost() {
             placeholder="Campus email or phone number"
             value={formData.contact}
             onChange={handleChange}
-            className={errors.contact ? 'input-error' : ''}
+            onBlur={handleContactBlur}
+            className={
+              errors.contact
+                ? 'input-error'
+                : showContactFeedback && contactCheck.isValid
+                  ? 'input-valid'
+                  : ''
+            }
             aria-invalid={Boolean(errors.contact)}
-            aria-describedby={errors.contact ? 'lost-contact-error' : undefined}
+            aria-describedby={
+              showContactFeedback ? 'lost-contact-feedback' : undefined
+            }
           />
-          {errors.contact && (
-            <span id="lost-contact-error" className="field-error" role="alert">
-              {errors.contact}
+          {errors.contact ? (
+            <span
+              id="lost-contact-feedback"
+              className="field-error field-feedback"
+              role="alert"
+            >
+              <AlertCircle size={14} aria-hidden="true" />
+              <span>{errors.contact}</span>
             </span>
+          ) : (
+            showContactFeedback &&
+            contactCheck.isValid && (
+              <span
+                id="lost-contact-feedback"
+                className="field-valid field-feedback"
+                aria-live="polite"
+              >
+                <CheckCircle2 size={14} aria-hidden="true" />
+                <span>{contactCheck.message}</span>
+              </span>
+            )
           )}
         </div>
 

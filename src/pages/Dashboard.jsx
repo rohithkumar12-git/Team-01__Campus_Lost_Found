@@ -124,6 +124,10 @@ function Dashboard() {
         <div className="section-header">
           <div>
             <h2>Recently Reported Items</h2>
+            <p className="section-subtitle">
+              Newest lost &amp; found reports first, ordered by submission date
+              and time.
+            </p>
             {refreshedMessage && (
               <p className="inline-feedback" role="status">
                 {refreshedMessage}

@@ -5,6 +5,7 @@ import ItemCard from '../components/ItemCard';
 import SearchBar from '../components/SearchBar';
 import { CATEGORIES } from '../data/sampleItems';
 import { getItems } from '../services/storage';
+import { sortItemsBySubmission } from '../utils/sorting';
 
 function BrowseItems() {
   const [items, setItems] = useState(() => getItems());
@@ -45,6 +46,10 @@ function BrowseItems() {
       return matchesCategory && matchesStatus && matchesQuery;
     });
 
+    if (sortOrder === 'submission-oldest') {
+      return sortItemsBySubmission(filtered, 'asc');
+    }
+
     if (sortOrder === 'oldest') {
       return [...filtered].sort((a, b) => a.date.localeCompare(b.date));
     }
@@ -53,7 +58,7 @@ function BrowseItems() {
       return [...filtered].sort((a, b) => b.date.localeCompare(a.date));
     }
 
-    return filtered;
+    return sortItemsBySubmission(filtered, 'desc');
   }, [items, searchQuery, selectedCategory, selectedStatus, sortOrder]);
 
   const hasActiveFilters =
@@ -118,7 +123,8 @@ function BrowseItems() {
               value={sortOrder}
               onChange={(e) => setSortOrder(e.target.value)}
             >
-              <option value="newest">Recently Added</option>
+              <option value="newest">Newest Submitted</option>
+              <option value="submission-oldest">Oldest Submitted</option>
               <option value="date-newest">Newest Item Date</option>
               <option value="oldest">Oldest Item Date</option>
             </select>

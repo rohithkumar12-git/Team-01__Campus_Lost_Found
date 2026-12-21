@@ -1,7 +1,8 @@
 import { CATEGORIES } from '../data/sampleItems';
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
 const PHONE_CHARS_REGEX = /^\+?[\d\s()-]{7,20}$/;
+const DESK_LETTERS_REGEX = /[A-Za-z]/g;
 
 export function getTodayISO() {
   const now = new Date();
@@ -25,6 +26,79 @@ export function isPhoneNumber(value) {
 }
 
 /**
+ * Verify entered contact information in real time or on submit.
+ * Returns `{ isValid, kind, message }` where `kind` is 'email' | 'phone' | 'desk' | null.
+ */
+export function validateContact(value, type = 'lost') {
+  const contact = (value || '').trim();
+
+  if (!contact) {
+    return {
+      isValid: false,
+      kind: null,
+      message: 'Contact information is required.',
+    };
+  }
+
+  if (contact.includes('@')) {
+    if (isEmail(contact)) {
+      return {
+        isValid: true,
+        kind: 'email',
+        message: 'Verified email address.',
+      };
+    }
+    return {
+      isValid: false,
+      kind: null,
+      message: 'Enter a valid email address (e.g., name@campus.edu).',
+    };
+  }
+
+  if (isPhoneNumber(contact)) {
+    return {
+      isValid: true,
+      kind: 'phone',
+      message: 'Verified phone number.',
+    };
+  }
+
+  const digitsOnly = contact.replace(/\D/g, '');
+  const looksLikePhoneAttempt = /^[\d\s()+.-]+$/.test(contact);
+
+  if (looksLikePhoneAttempt && digitsOnly.length > 0) {
+    return {
+      isValid: false,
+      kind: null,
+      message: 'Enter a valid 7–15 digit phone number.',
+    };
+  }
+
+  if (type === 'found') {
+    const letters = contact.match(DESK_LETTERS_REGEX) || [];
+    if (contact.length >= 5 && letters.length >= 3) {
+      return {
+        isValid: true,
+        kind: 'desk',
+        message: 'Campus drop-off / desk contact accepted.',
+      };
+    }
+    return {
+      isValid: false,
+      kind: null,
+      message:
+        'Enter a valid email, phone number, or campus desk location (e.g., Security Desk Gate 2).',
+    };
+  }
+
+  return {
+    isValid: false,
+    kind: null,
+    message: 'Enter a valid email address (e.g., name@campus.edu) or phone number.',
+  };
+}
+
+/**
  * Validate a lost or found item report form.
  * Returns an object mapping field names to error messages (empty when valid).
  */
@@ -34,7 +108,6 @@ export function validateItemForm(formData, type = 'lost') {
   const description = formData.description.trim();
   const location = formData.location.trim();
   const date = formData.date.trim();
-  const contact = formData.contact.trim();
 
   if (!name) {
     errors.name = 'Item name is required.';
@@ -69,19 +142,9 @@ export function validateItemForm(formData, type = 'lost') {
     errors.date = 'Date cannot be in the future.';
   }
 
-  if (!contact) {
-    errors.contact = 'Contact information is required.';
-  } else if (type === 'lost') {
-    if (!isEmail(contact) && !isPhoneNumber(contact)) {
-      errors.contact = 'Enter a valid email address or phone number.';
-    }
-  } else {
-    const looksLikeEmailAttempt = contact.includes('@');
-    if (looksLikeEmailAttempt && !isEmail(contact)) {
-      errors.contact = 'Please enter a valid email address.';
-    } else if (!looksLikeEmailAttempt && !isPhoneNumber(contact) && contact.length < 5) {
-      errors.contact = 'Enter a valid email, phone number, or campus desk location.';
-    }
+  const contactCheck = validateContact(formData.contact, type);
+  if (!contactCheck.isValid) {
+    errors.contact = contactCheck.message;
   }
 
   return errors;

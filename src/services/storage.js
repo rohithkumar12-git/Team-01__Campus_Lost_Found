@@ -1,9 +1,13 @@
 import sampleItems from '../data/sampleItems';
+import { sortItemsBySubmission } from '../utils/sorting';
 
 const STORAGE_KEY = 'campus_lost_found_items';
 
 function cloneSampleItems() {
-  return sampleItems.map((item) => ({ ...item }));
+  return sortItemsBySubmission(
+    sampleItems.map((item) => ({ ...item })),
+    'desc'
+  );
 }
 
 function writeItems(items) {
@@ -36,7 +40,7 @@ export function getItems() {
       return seed;
     }
 
-    return parsed;
+    return sortItemsBySubmission(parsed, 'desc');
   } catch (error) {
     console.error('Failed to read items from localStorage:', error);
     const seed = cloneSampleItems();
@@ -63,7 +67,7 @@ export function saveItem(itemData) {
     createdAt: new Date().toISOString(),
   };
 
-  const updated = [newItem, ...existing];
+  const updated = sortItemsBySubmission([newItem, ...existing], 'desc');
   const saved = writeItems(updated);
   return saved ? newItem : null;
 }

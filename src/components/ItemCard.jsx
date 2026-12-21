@@ -1,7 +1,10 @@
 import { Link } from 'react-router-dom';
-import { Calendar, MapPin, Tag } from 'lucide-react';
+import { Calendar, Clock, MapPin, Tag } from 'lucide-react';
+import { formatSubmissionDateTime } from '../utils/sorting';
 
 function ItemCard({ item }) {
+  const submittedAt = formatSubmissionDateTime(item);
+
   return (
     <article className={`item-card ${item.resolved ? 'item-card-resolved' : ''}`}>
       <div className="item-card-header">
@@ -31,6 +34,10 @@ function ItemCard({ item }) {
         <span>
           <Calendar size={14} aria-hidden="true" />
           <span>{item.date}</span>
+        </span>
+        <span>
+          <Clock size={14} aria-hidden="true" />
+          <span>Submitted {submittedAt}</span>
         </span>
       </div>
 
