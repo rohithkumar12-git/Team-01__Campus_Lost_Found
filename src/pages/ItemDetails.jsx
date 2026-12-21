@@ -1,77 +1,301 @@
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Calendar, Mail, MapPin, Tag } from 'lucide-react';
-import { getItemById } from '../services/storage';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Copy,
+  Mail,
+  MapPin,
+  RotateCcw,
+  Tag,
+  Trash2,
+} from 'lucide-react';
+import { deleteItem, getItemById, updateItem } from '../services/storage';
+import { isEmail } from '../utils/validation';
 
 function ItemDetails() {
   const { id } = useParams();
-  const item = getItemById(id);
+  const location = useLocation();
+  const navigate = useNavigate();
 
-  // TODO: Replace basic fallback with a proper error / item-not-found UI
+  const [item, setItem] = useState(() => getItemById(id));
+  const [feedback, setFeedback] = useState(() =>
+    location.state?.created
+      ? { type: 'success', text: 'Your report has been saved successfully.' }
+      : null
+  );
+  const [copied, setCopied] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  useEffect(() => {
+    setItem(getItemById(id));
+    setConfirmingDelete(false);
+    setCopied(false);
+    if (!location.state?.created) {
+      setFeedback(null);
+    }
+  }, [id, location.state]);
+
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
   if (!item) {
     return (
       <div className="page-container">
-        <h1>Item Not Found</h1>
-        <p>Could not find an item with ID: {id}</p>
-        <Link to="/browse" className="btn-link">
-          Back to Browse
-        </Link>
+        <div className="empty-state">
+          <AlertTriangle size={40} aria-hidden="true" />
+          <h1>Item Not Found</h1>
+          <p>
+            We couldn&apos;t find a report with ID <code>{id}</code>. It may
+            have been deleted or the link may be incorrect.
+          </p>
+          <div className="empty-state-actions">
+            <Link to="/browse" className="btn-primary">
+              Browse All Items
+            </Link>
+            <Link to="/" className="btn-secondary">
+              Go to Dashboard
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }
 
-  const handleMarkResolved = () => {
-    // TODO: Allow updating or removing resolved items in localStorage
-    console.log('TODO: Mark item as claimed/returned:', item.id);
+  const handleToggleResolved = () => {
+    const nextResolved = !item.resolved;
+    const updated = updateItem(item.id, {
+      resolved: nextResolved,
+      resolvedAt: nextResolved ? new Date().toISOString() : null,
+    });
+
+    if (!updated) {
+      setFeedback({
+        type: 'error',
+        text: 'Could not update this item. Please try again.',
+      });
+      return;
+    }
+
+    setItem(updated);
+    setFeedback({
+      type: 'success',
+      text: nextResolved
+        ? 'Item marked as claimed / returned.'
+        : 'Item reopened and marked as active again.',
+    });
   };
+
+  const handleCopyContact = async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(item.contact);
+      } else {
+        const tempInput = document.createElement('textarea');
+        tempInput.value = item.contact;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+      }
+      setCopied(true);
+    } catch (error) {
+      console.error('Failed to copy contact info:', error);
+      setFeedback({
+        type: 'error',
+        text: 'Unable to copy contact info automatically. Please select and copy it manually.',
+      });
+    }
+  };
+
+  const handleDelete = () => {
+    const deleted = deleteItem(item.id);
+    if (!deleted) {
+      setFeedback({
+        type: 'error',
+        text: 'Could not delete this report. Please try again.',
+      });
+      setConfirmingDelete(false);
+      return;
+    }
+    navigate('/browse');
+  };
+
+  const contactIsEmail = isEmail(item.contact);
 
   return (
     <div className="page-container">
       <Link to="/browse" className="back-link">
-        <ArrowLeft size={16} /> Back to Browse Items
+        <ArrowLeft size={16} aria-hidden="true" />
+        <span>Back to Browse Items</span>
       </Link>
 
-      <div className="details-box">
+      {feedback && (
+        <div
+          className={`notice-banner notice-${feedback.type}`}
+          role="status"
+        >
+          {feedback.type === 'success' ? (
+            <CheckCircle2 size={18} aria-hidden="true" />
+          ) : (
+            <AlertTriangle size={18} aria-hidden="true" />
+          )}
+          <span>{feedback.text}</span>
+        </div>
+      )}
+
+      <article className="details-box">
         <div className="details-header">
           <h1>{item.name}</h1>
-          <span className={`status-badge status-${item.status}`}>
-            {item.status === 'lost' ? 'LOST ITEM' : 'FOUND ITEM'}
-          </span>
+          <div className="badge-group">
+            <span className={`status-badge status-${item.status}`}>
+              {item.status === 'lost' ? 'LOST ITEM' : 'FOUND ITEM'}
+            </span>
+            {item.resolved && (
+              <span className="status-badge status-resolved">
+                CLAIMED / RETURNED
+              </span>
+            )}
+          </div>
         </div>
 
         <p className="details-description">{item.description}</p>
 
         <div className="details-meta">
-          <p>
-            <Tag size={16} /> <strong>Category:</strong> {item.category}
-          </p>
-          <p>
-            <MapPin size={16} />{' '}
-            <strong>
-              {item.status === 'lost' ? 'Last Seen Location:' : 'Found Location:'}
-            </strong>{' '}
-            {item.location}
-          </p>
-          <p>
-            <Calendar size={16} />{' '}
-            <strong>{item.status === 'lost' ? 'Date Lost:' : 'Date Found:'}</strong>{' '}
-            {item.date}
-          </p>
-          <p>
-            <Mail size={16} /> <strong>Contact:</strong> {item.contact}
-          </p>
+          <div className="details-meta-item">
+            <Tag size={16} aria-hidden="true" />
+            <div>
+              <span className="meta-label">Category</span>
+              <span className="meta-value">{item.category}</span>
+            </div>
+          </div>
+
+          <div className="details-meta-item">
+            <MapPin size={16} aria-hidden="true" />
+            <div>
+              <span className="meta-label">
+                {item.status === 'lost'
+                  ? 'Last Seen Location'
+                  : 'Found Location'}
+              </span>
+              <span className="meta-value">{item.location}</span>
+            </div>
+          </div>
+
+          <div className="details-meta-item">
+            <Calendar size={16} aria-hidden="true" />
+            <div>
+              <span className="meta-label">
+                {item.status === 'lost' ? 'Date Lost' : 'Date Found'}
+              </span>
+              <span className="meta-value">{item.date}</span>
+            </div>
+          </div>
+
+          <div className="details-meta-item">
+            <Mail size={16} aria-hidden="true" />
+            <div>
+              <span className="meta-label">Contact Information</span>
+              <span className="meta-value">
+                {contactIsEmail ? (
+                  <a href={`mailto:${item.contact}`}>{item.contact}</a>
+                ) : (
+                  item.contact
+                )}
+              </span>
+            </div>
+          </div>
         </div>
 
-        {/* TODO: Complete item details actions (e.g., copy contact info, status update) */}
         <div className="details-actions">
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={handleMarkResolved}
-          >
-            Mark as Claimed / Returned
-          </button>
+          <div className="details-actions-primary">
+            <button
+              type="button"
+              className="btn-primary btn-with-icon"
+              onClick={handleToggleResolved}
+            >
+              {item.resolved ? (
+                <>
+                  <RotateCcw size={15} aria-hidden="true" />
+                  <span>Reopen Report</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 size={15} aria-hidden="true" />
+                  <span>Mark as Claimed / Returned</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="btn-secondary btn-with-icon"
+              onClick={handleCopyContact}
+            >
+              {copied ? (
+                <>
+                  <Check size={15} aria-hidden="true" />
+                  <span>Copied!</span>
+                </>
+              ) : (
+                <>
+                  <Copy size={15} aria-hidden="true" />
+                  <span>Copy Contact</span>
+                </>
+              )}
+            </button>
+
+            {contactIsEmail && (
+              <a
+                href={`mailto:${item.contact}?subject=${encodeURIComponent(
+                  `Campus Lost & Found: ${item.name}`
+                )}`}
+                className="btn-link btn-with-icon"
+              >
+                <Mail size={15} aria-hidden="true" />
+                <span>Send Email</span>
+              </a>
+            )}
+          </div>
+
+          <div className="details-actions-danger">
+            {confirmingDelete ? (
+              <>
+                <span className="confirm-text">Delete this report?</span>
+                <button
+                  type="button"
+                  className="btn-danger"
+                  onClick={handleDelete}
+                >
+                  Confirm Delete
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setConfirmingDelete(false)}
+                >
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn-secondary btn-danger-outline btn-with-icon"
+                onClick={() => setConfirmingDelete(true)}
+              >
+                <Trash2 size={15} aria-hidden="true" />
+                <span>Delete Report</span>
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </article>
     </div>
   );
 }

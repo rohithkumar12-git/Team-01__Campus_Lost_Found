@@ -1,17 +1,39 @@
-import { Link, NavLink } from 'react-router-dom';
-import { PackageSearch } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Menu, PackageSearch, X } from 'lucide-react';
 
 function Navbar() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
   return (
     <header className="navbar">
       <div className="navbar-inner">
         <Link to="/" className="navbar-brand">
-          <PackageSearch size={20} />
+          <PackageSearch size={22} aria-hidden="true" />
           <span>Campus Lost &amp; Found</span>
         </Link>
 
-        {/* TODO: Add a responsive mobile menu toggle for smaller screens */}
-        <nav className="navbar-links" aria-label="Main navigation">
+        <button
+          type="button"
+          className="navbar-toggle"
+          aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={menuOpen}
+          aria-controls="main-nav"
+          onClick={() => setMenuOpen((prev) => !prev)}
+        >
+          {menuOpen ? <X size={20} /> : <Menu size={20} />}
+        </button>
+
+        <nav
+          id="main-nav"
+          className={`navbar-links ${menuOpen ? 'is-open' : ''}`}
+          aria-label="Main navigation"
+        >
           <NavLink to="/" end>
             Dashboard
           </NavLink>

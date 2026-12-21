@@ -1,19 +1,23 @@
 import { Link } from 'react-router-dom';
-import { MapPin, Calendar, Tag } from 'lucide-react';
+import { Calendar, MapPin, Tag } from 'lucide-react';
 
 function ItemCard({ item }) {
-  // TODO: Truncate overly long descriptions and improve card visual hierarchy
   return (
-    <div className="item-card">
+    <article className={`item-card ${item.resolved ? 'item-card-resolved' : ''}`}>
       <div className="item-card-header">
         <h3 className="item-card-title">{item.name}</h3>
-        <span className={`status-badge status-${item.status}`}>
-          {item.status.toUpperCase()}
-        </span>
+        <div className="badge-group">
+          <span className={`status-badge status-${item.status}`}>
+            {item.status.toUpperCase()}
+          </span>
+          {item.resolved && (
+            <span className="status-badge status-resolved">RETURNED</span>
+          )}
+        </div>
       </div>
 
       <p className="item-card-meta">
-        <Tag size={14} />
+        <Tag size={14} aria-hidden="true" />
         <span>{item.category}</span>
       </p>
 
@@ -21,10 +25,12 @@ function ItemCard({ item }) {
 
       <div className="item-card-details">
         <span>
-          <MapPin size={14} /> {item.location}
+          <MapPin size={14} aria-hidden="true" />
+          <span className="detail-text">{item.location}</span>
         </span>
         <span>
-          <Calendar size={14} /> {item.date}
+          <Calendar size={14} aria-hidden="true" />
+          <span>{item.date}</span>
         </span>
       </div>
 
@@ -33,7 +39,7 @@ function ItemCard({ item }) {
           View Details
         </Link>
       </div>
-    </div>
+    </article>
   );
 }
 

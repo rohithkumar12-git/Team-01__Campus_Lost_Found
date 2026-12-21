@@ -2,41 +2,116 @@ import sampleItems from '../data/sampleItems';
 
 const STORAGE_KEY = 'campus_lost_found_items';
 
+function cloneSampleItems() {
+  return sampleItems.map((item) => ({ ...item }));
+}
+
+function writeItems(items) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    return true;
+  } catch (error) {
+    console.error('Failed to save items to localStorage:', error);
+    return false;
+  }
+}
+
 /**
- * Retrieve all lost and found items.
- * Currently returns static sample items so the starter app runs out of the box.
+ * Retrieve all lost and found items from localStorage.
+ * Initializes storage with sampleItems if empty or corrupted.
  */
 export function getItems() {
-  // TODO: Read items from localStorage using STORAGE_KEY.
-  // TODO: If localStorage is empty, initialize it with sampleItems.
-  // TODO: Wrap JSON.parse in a try/catch block to handle corrupted storage data.
-  return sampleItems;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      const seed = cloneSampleItems();
+      writeItems(seed);
+      return seed;
+    }
+
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      const seed = cloneSampleItems();
+      writeItems(seed);
+      return seed;
+    }
+
+    return parsed;
+  } catch (error) {
+    console.error('Failed to read items from localStorage:', error);
+    const seed = cloneSampleItems();
+    writeItems(seed);
+    return seed;
+  }
 }
 
 /**
  * Save a newly reported lost or found item.
+ * Returns the created item on success, or null if persistence fails.
  */
 export function saveItem(itemData) {
-  // TODO: Read existing items from localStorage (via getItems).
-  // TODO: Generate a unique id (e.g., `item-${Date.now()}`) and merge with itemData.
-  // TODO: Save the updated array back to localStorage with JSON.stringify.
-  console.log('TODO: saveItem called with:', itemData, 'Key:', STORAGE_KEY);
-  return null;
+  const existing = getItems();
+  const baseId = `item-${Date.now()}`;
+  const id = existing.some((item) => item.id === baseId)
+    ? `${baseId}-${Math.random().toString(36).slice(2, 6)}`
+    : baseId;
+
+  const newItem = {
+    ...itemData,
+    id,
+    resolved: Boolean(itemData.resolved),
+    createdAt: new Date().toISOString(),
+  };
+
+  const updated = [newItem, ...existing];
+  const saved = writeItems(updated);
+  return saved ? newItem : null;
 }
 
 /**
  * Find a single item by its ID.
  */
 export function getItemById(id) {
-  // TODO: Update to read from localStorage-backed getItems() once persistence is implemented.
   const items = getItems();
   return items.find((item) => item.id === id) || null;
+}
+
+/**
+ * Update an existing item by its ID.
+ * Returns the updated item on success, or null if not found or write fails.
+ */
+export function updateItem(id, updates) {
+  const items = getItems();
+  const index = items.findIndex((item) => item.id === id);
+  if (index === -1) {
+    return null;
+  }
+
+  const updatedItem = { ...items[index], ...updates };
+  const updatedItems = [...items];
+  updatedItems[index] = updatedItem;
+
+  return writeItems(updatedItems) ? updatedItem : null;
+}
+
+/**
+ * Remove an item by its ID.
+ * Returns true if the item was deleted and persisted, false otherwise.
+ */
+export function deleteItem(id) {
+  const items = getItems();
+  const updatedItems = items.filter((item) => item.id !== id);
+  if (updatedItems.length === items.length) {
+    return false;
+  }
+  return writeItems(updatedItems);
 }
 
 /**
  * Reset stored items back to the initial sample dataset.
  */
 export function resetStorage() {
-  // TODO: Implement reset logic for testing/demo purposes.
-  console.log('TODO: resetStorage not implemented yet.');
+  const seed = cloneSampleItems();
+  writeItems(seed);
+  return seed;
 }

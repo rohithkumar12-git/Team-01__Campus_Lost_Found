@@ -7,6 +7,7 @@ import ReportLost from './pages/ReportLost';
 import ReportFound from './pages/ReportFound';
 import ItemDetails from './pages/ItemDetails';
 import About from './pages/About';
+import NotFound from './pages/NotFound';
 
 function App() {
   return (
@@ -21,8 +22,7 @@ function App() {
             <Route path="/report-found" element={<ReportFound />} />
             <Route path="/items/:id" element={<ItemDetails />} />
             <Route path="/about" element={<About />} />
-            {/* TODO: Add a dedicated 404 Not Found page */}
-            <Route path="*" element={<Dashboard />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </main>
         <Footer />
